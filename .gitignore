@@ -1,0 +1,7 @@
+spec-improver
+*.db
+*.sqlite
+.env
+dist/
+vendor/
+.DS_Store

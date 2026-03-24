@@ -1,0 +1,66 @@
+# spec-improver
+
+> Deep spec enrichment engine for the Claude Code Factory pipeline
+
+spec-improver takes shallow product specs from an idea-engine build queue and produces implementation-ready SPEC.md documents through a four-phase pipeline: deep reading (papers + GitHub repos), Claude-powered gap analysis, Claude-powered spec rewriting, and storage.
+
+## Purpose
+
+Automates the transformation of brief product ideas into production-grade implementation specifications. Each shallow spec (name, description, paper reference, repo references) is expanded into a complete SPEC.md covering architecture, algorithms, API design, data model, features, test strategy, deployment, and timeline.
+
+## How It Works
+
+1. Import candidates from a Postgres idea-engine build queue into a local SQLite queue
+2. For each pending spec, fetch the full research paper text and key source files from all referenced GitHub repositories (in parallel)
+3. Send the assembled context to Claude for structured gap analysis (paper insights, repo strengths/weaknesses, novel combination thesis)
+4. Send the analysis back to Claude to generate a complete implementation specification
+5. Store the enriched SPEC.md and mark the item as done
+
+## Key Technical Details
+
+- Written in Go 1.22 with minimal dependencies (go-sqlite3, lib/pq)
+- Uses Claude CLI as a subprocess (`claude --print --model opus`) for all LLM calls
+- SQLite with WAL mode for local enrichment state machine
+- HTTP API on port 8092 for queue inspection and enriched spec retrieval
+- File relevance scoring algorithm selects top 10 most important files from each repo
+- Paper text capped at 100KB, READMEs at 20KB, source files at 50KB per file
+
+## Commands
+
+- `spec-improver enrich` -- Run enrichment on all pending specs
+- `spec-improver enrich --name <name>` -- Enrich a single spec
+- `spec-improver import` -- Import candidates from Postgres
+- `spec-improver serve` -- Start HTTP API server
+- `spec-improver status` -- Show queue status
+
+## API Endpoints
+
+- `GET /health` -- Health check
+- `GET /queue` -- List all queue items with status breakdown
+- `GET /enriched/{name}` -- Retrieve enriched spec (JSON or text/markdown)
+
+## Configuration (Environment Variables)
+
+- `GITHUB_TOKEN` (required) -- GitHub personal access token
+- `CLAUDE_BINARY` (default: claude) -- Path to Claude CLI
+- `ARCHIVE_URL` (default: https://arxiv.org) -- Paper archive base URL
+- `POSTGRES_URL` -- Postgres connection string for import
+- `SQLITE_PATH` (default: spec-improver.db) -- Local database path
+- `LISTEN_ADDR` (default: :8092) -- HTTP server address
+
+## Source Files
+
+- main.go -- CLI entry, command routing, enrichment pipeline orchestration
+- internal/config/config.go -- Environment-based configuration
+- internal/db/db.go -- SQLite queue state machine, Postgres import
+- internal/reader/reader.go -- DeepReader: parallel paper and repo fetching
+- internal/reader/paper.go -- Research paper fetching and HTML parsing
+- internal/reader/repo.go -- GitHub API client, file scoring, content extraction
+- internal/analyze/analyzer.go -- Claude-powered gap analysis
+- internal/rewrite/rewriter.go -- Claude-powered SPEC.md generation
+- internal/api/server.go -- HTTP API server
+
+## Links
+
+- Repository: https://github.com/timholm/spec-improver
+- License: MIT

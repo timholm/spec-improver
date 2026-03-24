@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spec-improver
+  namespace: factory
+  labels:
+    app: spec-improver
+    component: enrichment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spec-improver
+  template:
+    metadata:
+      labels:
+        app: spec-improver
+        component: enrichment
+    spec:
+      containers:
+        - name: spec-improver
+          image: registry.local:5000/spec-improver:latest
+          ports:
+            - containerPort: 8092
+              name: http
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: spec-improver-secrets
+                  key: github-token
+            - name: POSTGRES_URL
+              valueFrom:
+                secretKeyRef:
+                  name: spec-improver-secrets
+                  key: postgres-url
+            - name: SQLITE_PATH
+              value: /data/spec-improver.db
+            - name: LISTEN_ADDR
+              value: ":8092"
+            - name: CLAUDE_BINARY
+              value: /usr/local/bin/claude
+            - name: ARCHIVE_URL
+              value: https://arxiv.org
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: spec-improver-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spec-improver
+  namespace: factory
+  labels:
+    app: spec-improver
+spec:
+  selector:
+    app: spec-improver
+  ports:
+    - port: 8092
+      targetPort: http
+      name: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spec-improver-data
+  namespace: factory
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
